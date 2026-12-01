@@ -235,13 +235,17 @@ textarea{width:100%;font-size:14px;padding:8px;border:1px solid var(--BO);border
   </div>
 
   <!-- Objetivos del procedimiento -->
-  <div class="card sec-gap"><h2>Objetivos del procedimiento · categoría del conductor <small>% cumplimiento = planes con Control final Sí ÷ planes con Control final, en el período seleccionado</small></h2>
+  <div class="card sec-gap"><h2>Objetivos · categoría del conductor <small>% cumplimiento = planes con Control final Sí ÷ planes con Control final, en el período seleccionado</small></h2>
     <div class="obj-grid">
       <div><div class="sub-h">Criterio de resultado (Procedimiento de Plan de Viaje)</div><div id="objNiveles"></div></div>
       <div><div class="sub-h">Conductores por categoría</div><div id="pieCat"></div></div>
       <div><div class="sub-h">Acción requerida con el conductor</div><div id="objAcc"></div></div>
     </div>
     <div class="nota">"Debe mejorar" y "No aceptable": se convoca al conductor para darle feedback, analizando las causas de incumplimiento. "No aceptable": además puede aplicarse la acción equivalente a no enviar el plan de viaje (Matriz de criterios ante desvíos). El criterio no se aplica si el conductor no registra 100 horas de conducción en el mes (dato que no está en el tablero: verificarlo antes de aplicar la acción).</div>
+  </div>
+
+  <div class="card sec-gap"><h2>Tendencia mensual del % de cumplimiento <small>meses dentro del período y filtros aplicados</small></h2>
+    <div id="tendMes"></div>
   </div>
 
   <div class="grid c21 sec-gap">
@@ -665,6 +669,30 @@ function render(){
   const dias=Object.keys(porD).sort(); const paso=Math.max(1,Math.ceil(dias.length/(window.innerWidth<900?6:12)));
   $('porDia').innerHTML = dias.length ? `<div class="cols">${dias.map(d=>{const o=porD[d];return `<div class="col" title="${dmy(d)} · ${o.t} planes\n${CTRL_ORDEN.filter(k=>o[k]).map(k=>k+': '+o[k]).join('\n')}">${CTRL_ORDEN.filter(k=>o[k]).map(k=>`<div style="height:${pct(o[k],o.t)}%;background:${CTRL_COLOR[k]}"></div>`).join('')}</div>`}).join('')}</div>
     <div class="xlab">${dias.map((d,i)=>`<span>${i%paso===0?dm(d):''}</span>`).join('')}</div>` : '<div class="vacio">Sin datos</div>';
+
+  // Tendencia mensual (% cumplimiento total por mes, con las franjas de categoría del procedimiento)
+  (()=>{
+    const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+    const mm={}; R.forEach(r=>{const k=r[I.FECHA].slice(0,7);const o=(mm[k]=mm[k]||{n:0,rs:0,c:0,ok:0,ia:0,iaOk:0});o.n++;if(r[I.RS]===1)o.rs++;
+      if(controlado(r)){o.c++;if(okCtrl(r))o.ok++}
+      if(['OK','OK C/OBS','NO'].includes(r[I.RES])){o.ia++;if(r[I.RES]!=='NO')o.iaOk++}});
+    const ks=Object.keys(mm).sort();
+    if(!ks.length){$('tendMes').innerHTML='<div class="vacio">Sin datos</div>';return;}
+    const W=1200,H=300,pl=60,pb=42,pt=16,pr=60;
+    const x=i=>ks.length<2?(pl+W-pr)/2:pl+i*(W-pl-pr)/(ks.length-1), y=v=>pt+(100-v)*(H-pt-pb)/100;
+    const banda=(a,b,c)=>`<rect x="${pl}" width="${W-pl-pr}" y="${y(b)}" height="${y(a)-y(b)}" fill="${c}"/>`;
+    const bandas=banda(90,100,'#e6f4ef')+banda(75,90,'#e8f1fb')+banda(65,75,'#fdf3e3')+banda(0,65,'#fbe9e9');
+    const grid=[0,25,50,65,75,90,100].map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="${[65,75,90].includes(v)?'#c9ccd3':'#eee'}" ${[65,75,90].includes(v)?'stroke-dasharray="5 4"':''}/><text x="2" y="${y(v)+3}">${v}%</text>`).join('');
+    const serie=f=>ks.map((k,i)=>{const v=f(mm[k]);return v==null?null:{x:x(i),y:y(v),v}}).filter(Boolean);
+    const sC=serie(o=>o.c?pct(o.ok,o.c):null), sR=serie(o=>pct(o.rs,o.n)), sI=serie(o=>o.ia?pct(o.iaOk,o.ia):null);
+    const lin=(ser,c,w,dash)=>ser.length?`<polyline points="${ser.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" ${dash?'stroke-dasharray="6 4"':''}/>${ser.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="${w+1}" fill="${c}"><title>${f1(p.v)}%</title></circle>`).join('')}`:'';
+    const etq=sC.map(p=>{const k=categoria(p.v);return `<text x="${p.x}" y="${p.y-9}" text-anchor="middle" style="font-size:12px;font-weight:700;fill:${k.c}">${f1(p.v)}%</text>`}).join('');
+    const xl=ks.map((k,i)=>{const o=mm[k];return `<text x="${x(i)}" y="${H-22}" text-anchor="middle" style="font-size:11px;font-weight:600">${MES[+k.slice(5,7)-1]} ${k.slice(2,4)}</text><text x="${x(i)}" y="${H-8}" text-anchor="middle">${nf(o.c)} ctrl · ${nf(o.n)} PDV</text>`}).join('');
+    $('tendMes').innerHTML=`<div class="leyenda"><span><i style="background:#1a1a1a"></i>% cumplimiento Control final (resultado oficial)</span><span><i style="background:#378ADD"></i>% Control satelital IA</span><span><i style="background:#9ca3af"></i>% cumplido RutaSky</span>
+        ${CATEGORIAS.map(k=>`<span><i style="background:${k.f};border:1px solid ${k.c}"></i>${k.n}</span>`).join('')}</div>
+      <div style="overflow-x:auto"><svg class="svg-line" viewBox="0 0 ${W} ${H}" width="100%" style="min-width:680px">${bandas}${grid}${xl}${lin(sR,'#9ca3af',2,true)}${lin(sI,'#378ADD',2,true)}${lin(sC,'#1a1a1a',3)}${etq}</svg></div>
+      <div class="nota">Mes por fecha de partida del plan. Las franjas de color son las categorías del procedimiento (Óptimo ≥90%, Aceptable 75–90%, Debe mejorar 65–75%, No aceptable &lt;65%). El % Control final = planes con Control final Sí ÷ planes con Control final.${ks.length<2?' <b>El período tiene un solo mes: elegí un rango más amplio (ej. "Año en curso") para ver la tendencia.</b>':''}</div>`;
+  })();
 
   // Tendencia semanal
   const sem={}; R.forEach(r=>{const d=new Date(r[I.FECHA].slice(0,10)+'T12:00');d.setDate(d.getDate()-((d.getDay()+6)%7));const k=iso(d);const o=(sem[k]=sem[k]||{n:0,rs:0,c:0,ok:0});o.n++;if(r[I.RS]===1)o.rs++;if(controlado(r)){o.c++;if(okCtrl(r))o.ok++}});
