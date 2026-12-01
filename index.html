@@ -57,7 +57,20 @@ input,select{width:100%;font-size:16px;padding:8px;border:1px solid var(--BO);bo
 /* barras apiladas por conductor */
 .sb-row{display:grid;grid-template-columns:100px 1fr 46px;gap:8px;align-items:center;margin-bottom:4px;font-size:12px}
 .sb-row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
-@media(min-width:900px){.sb-row{grid-template-columns:170px 1fr 62px}}
+@media(min-width:900px){.sb-row{grid-template-columns:170px 1fr 62px 200px}}
+.sb-row .cat{grid-column:1/-1;font-size:11px;line-height:1.2;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+@media(min-width:900px){.sb-row .cat{grid-column:auto;margin-bottom:0}}
+.cat-b{display:inline-block;padding:2px 7px;border-radius:10px;color:#fff;font-weight:700;font-size:10.5px;white-space:nowrap}
+.cat-a{color:var(--GT)}
+.sb-head{display:none}
+@media(min-width:900px){.sb-head{display:grid;grid-template-columns:170px 1fr 62px 200px;gap:8px;font-size:10.5px;color:var(--GT);text-transform:uppercase;letter-spacing:.03em;margin:0 0 6px;padding-right:4px}.sb-head span:nth-child(1),.sb-head span:nth-child(3){text-align:right}}
+.obj-grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:900px){.obj-grid{grid-template-columns:1.1fr 1fr 1.2fr}}
+.obj-niv{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:6px;margin-bottom:8px;font-size:13px}
+.obj-niv b{font-size:15px}
+.obj-niv .r{text-align:right;font-size:12px;color:#3a3f46}
+.acc-it{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--BO);font-size:12.5px}
+.acc-it .s{color:var(--GT);font-size:11.5px}
 .sb-track{display:flex;height:16px;border-radius:2px;overflow:hidden;background:#eee}
 .sb-track div{height:100%;color:#fff;font-size:10px;line-height:16px;text-align:center;overflow:hidden;white-space:nowrap}
 .sb-row .tt{font-size:10px;color:var(--GT);text-align:right;line-height:1.15}
@@ -213,12 +226,22 @@ textarea{width:100%;font-size:14px;padding:8px;border:1px solid var(--BO);border
 
   <!-- Indicadores copiados del Looker -->
   <div class="grid c21 sec-gap">
-    <div class="card"><h2>Plan de viaje por conductor <small>ordenado por mejor cumplimiento</small></h2><div id="leyCtrl1" class="leyenda"></div><div class="sb-scroll" id="porConductor"></div></div>
+    <div class="card"><h2>Plan de viaje por conductor <small>ordenado por mejor cumplimiento</small></h2><div id="leyCtrl1" class="leyenda"></div><div class="sb-head"><span>Conductor</span><span>Control final por plan</span><span>% control final</span><span>Categoría · acción requerida</span></div><div class="sb-scroll" id="porConductor"></div></div>
     <div class="grid" style="gap:12px">
       <div class="card"><h2>% cumplimiento RutaSky <small>tilde de RutaSky al cerrar el plan</small></h2><div id="pieRS"></div></div>
       <div class="card"><h2>% cumplimiento Control satelital IA <small>resultado propuesto por el análisis</small></h2><div id="pieIA"></div><div id="pieIAnota" class="nota-ia"></div></div>
       <div class="card"><h2>% cumplimiento Control final <small>resultado después de la validación de Seguridad</small></h2><div id="pieCtrl"></div></div>
     </div>
+  </div>
+
+  <!-- Objetivos del procedimiento -->
+  <div class="card sec-gap"><h2>Objetivos del procedimiento · categoría del conductor <small>% cumplimiento = planes con Control final Sí ÷ planes con Control final, en el período seleccionado</small></h2>
+    <div class="obj-grid">
+      <div><div class="sub-h">Criterio de resultado (Procedimiento de Plan de Viaje)</div><div id="objNiveles"></div></div>
+      <div><div class="sub-h">Conductores por categoría</div><div id="pieCat"></div></div>
+      <div><div class="sub-h">Acción requerida con el conductor</div><div id="objAcc"></div></div>
+    </div>
+    <div class="nota">"Debe mejorar" y "No aceptable": se convoca al conductor para darle feedback, analizando las causas de incumplimiento. "No aceptable": además puede aplicarse la acción equivalente a no enviar el plan de viaje (Matriz de criterios ante desvíos). El criterio no se aplica si el conductor no registra 100 horas de conducción en el mes (dato que no está en el tablero: verificarlo antes de aplicar la acción).</div>
   </div>
 
   <div class="grid c21 sec-gap">
@@ -292,6 +315,13 @@ textarea{width:100%;font-size:14px;padding:8px;border:1px solid var(--BO);border
 const API_URL = 'https://script.google.com/macros/s/AKfycbzSJn-x-iY7IDaN3xk5NLJqhHiwLn8ahcbEG9Kwa5tMIBLZCn39pCeepUmHNIV1WmDEug/exec';
 
 // Índices de la fila compacta que devuelve el backend
+// Criterio de resultado del Procedimiento de Plan de Viaje (Rev. 11)
+const CATEGORIAS=[
+  {n:'Óptimo',       rango:'90% o más',                min:90, c:'#1D9E75', f:'#e6f4ef', acc:'Sin acción requerida', req:false},
+  {n:'Aceptable',    rango:'Desde 75% y menor a 90%',  min:75, c:'#378ADD', f:'#e8f1fb', acc:'Sin acción requerida', req:false},
+  {n:'Debe mejorar', rango:'Desde 65% y menor a 75%',  min:65, c:'#EF9F27', f:'#fdf3e3', acc:'Feedback al conductor', req:true},
+  {n:'No aceptable', rango:'Menor a 65%',              min:-1, c:'#C00000', f:'#fbe9e9', acc:'Feedback + posible acción (Matriz de desvíos)', req:true}];
+const categoria=p=>CATEGORIAS.find(k=>p>=k.min-1e-9);
 const I = {ID:0,COND:1,INT:2,FECHA:3,PART:4,DEST:5,RS:6,OBS:7,OBSTXT:8,CTRL:9,COM:10,TIPO:11,EST:12,RES:13,ALR:14,SAT:15,TREV:16,MOTIA:17,OBSVAL:18};
 // Motivo final: en los NO solo los motivos establecidos; en los OK c/obs la justificación
 function motivoFinal(r){ const m=String(r[I.COM]||''); if(r[I.CTRL]==='NO'){ const p=m.split(' / ').map(x=>x.trim()).filter(x=>/^(HACE DETENCION NO PROGRAMADA|DETENCION NO COINCIDE CON PLAN DE VIAJE|HORARIO PLANIFICADO INCORRECTO)/i.test(x)); return p.length?p.join(' / '):m; } if(r[I.CTRL]==='OK C/OBS') return m.replace(/^OK C\/OBS:\s*/i,''); return ''; }
@@ -605,7 +635,17 @@ function render(){
   const lc=Object.entries(porC).sort((a,b)=>(b[1].cp-a[1].cp)||(b[1].t-a[1].t));
   $('porConductor').innerHTML = lc.length ? lc.map(([c,o])=>`<div class="sb-row"><div class="nm" title="${esc(c)}">${esc(c)}</div>
     <div class="sb-track">${CTRL_ORDEN.filter(k=>o[k]).map(k=>{const p=pct(o[k],o.t);return `<div style="width:${p}%;background:${CTRL_COLOR[k]}" title="${k}: ${o[k]} (${f1(p)}%)">${p>=12?f1(p)+'%':''}</div>`}).join('')}</div>
-    <div class="tt" title="% cumplimiento Control final · cantidad de PDV"><b style="color:${o.cp<0?'#6b7280':o.cp>=.9?'#1D9E75':o.cp>=.75?'#EF9F27':'#C00000'}">${o.cp<0?'—':f1(o.cp*100)+'%'}</b><br>${nf(o.t)} PDV</div></div>`).join('') : '<div class="vacio">Sin datos</div>';
+    <div class="tt" title="% cumplimiento Control final · cantidad de PDV"><b style="color:${o.cp<0?'#6b7280':categoria(o.cp*100).c}">${o.cp<0?'—':f1(o.cp*100)+'%'}</b><br>${nf(o.t)} PDV</div>
+    <div class="cat">${o.cp<0?'<span class="cat-a">Sin Control final en el período</span>':(k=>`<span class="cat-b" style="background:${k.c}">${k.n}</span><span class="cat-a">${k.acc}</span>`)(categoria(o.cp*100))}</div></div>`).join('') : '<div class="vacio">Sin datos</div>';
+
+  // ---- Objetivos del procedimiento: categoría por conductor ----
+  const nivs=CATEGORIAS.map(k=>({...k,cond:[]}));
+  lc.forEach(([c,o])=>{ if(o.cp<0) return; const k=categoria(o.cp*100); nivs.find(n=>n.n===k.n).cond.push({c,cp:o.cp,t:o.t}); });
+  const sinDatos=lc.filter(([c,o])=>o.cp<0).length;
+  $('objNiveles').innerHTML=nivs.map(n=>`<div class="obj-niv" style="background:${n.f}"><div><b style="color:${n.c}">${n.n}</b><div class="r" style="text-align:left">${n.rango}</div></div><div class="r"><b style="color:${n.c}">${n.cond.length}</b> conductores<br>${n.acc}</div></div>`).join('')+(sinDatos?`<div class="nota">${sinDatos} conductor(es) sin planes con Control final en el período (sin categoría).</div>`:'');
+  pie('pieCat',nivs.map(n=>({l:n.n+' ('+n.rango+')',v:n.cond.length,c:n.c})),nf(nivs.reduce((x,n)=>x+n.cond.length,0)));
+  const req=nivs.filter(n=>n.req).flatMap(n=>n.cond.map(x=>({...x,n}))).sort((a,b)=>a.cp-b.cp);
+  $('objAcc').innerHTML = req.length ? req.map(x=>`<div class="acc-it"><div><b>${esc(x.c)}</b><div class="s">${f1(x.cp*100)}% · ${nf(x.t)} PDV</div></div><div style="text-align:right"><span class="cat-b" style="background:${x.n.c}">${x.n.n}</span><div class="s" style="margin-top:3px">${x.n.acc}</div></div></div>`).join('') : '<div class="vacio">Ningún conductor requiere acción en el período</div>';
 
   // Tortas
   pie('pieRS',[{l:'Sí',v:rsOk,c:'#1D9E75'},{l:'No',v:n-rsOk,c:'#C00000'}],n?f1(pct(rsOk,n))+'%':'');
