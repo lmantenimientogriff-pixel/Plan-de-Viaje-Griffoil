@@ -394,7 +394,7 @@ const CATEGORIAS=[
 const categoria=p=>CATEGORIAS.find(k=>p>=k.min-1e-9);
 const I = {ID:0,COND:1,INT:2,FECHA:3,PART:4,DEST:5,RS:6,OBS:7,OBSTXT:8,CTRL:9,COM:10,TIPO:11,EST:12,RES:13,ALR:14,SAT:15,TREV:16,MOTIA:17,OBSVAL:18};
 // Motivo final: en los NO solo los motivos establecidos; en los OK c/obs la justificación
-function motivoFinal(r){ const m=String(r[I.COM]||''); if(r[I.CTRL]==='NO'){ const p=m.split(' / ').map(x=>x.trim()).filter(x=>/^(HACE DETENCION NO PROGRAMADA|DETENCION NO COINCIDE CON PLAN DE VIAJE|HORARIO PLANIFICADO INCORRECTO)/i.test(x)); return p.length?p.join(' / '):m; } if(r[I.CTRL]==='OK C/OBS') return m.replace(/^OK C\/OBS:\s*/i,''); return ''; }
+function motivoFinal(r){ const m=String(r[I.COM]||''); if(r[I.CTRL]==='NO'){ const p=m.split(' / ').map(x=>x.trim()).filter(x=>/^(PLAN SIN CERRAR|HACE DETENCION NO PROGRAMADA|DETENCION NO COINCIDE CON PLAN DE VIAJE|HORARIO PLANIFICADO INCORRECTO)/i.test(x)); return p.length?p.join(' / '):m; } if(r[I.CTRL]==='OK C/OBS') return m.replace(/^OK C\/OBS:\s*/i,''); return ''; }
 // Cronómetro de revisión: cuenta solo mientras la tarjeta está abierta y la pestaña visible
 const REV={id:null,acc:0,desde:null};
 function revIniciar(id){ REV.id=id; REV.acc=0; REV.desde=document.hidden?null:Date.now(); }
@@ -827,7 +827,7 @@ function exportarCSV(){
 let TJ=null, MAPA=null;
 const hmm=m=>{ if(m===''||m==null||isNaN(+m)) return ''; m=+m; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
 const RES_COLOR={'Cumple':'#1D9E75','Cumple c/obs':'#378ADD','No cumple':'#C00000','Ignorada (< 5 min)':'#9ca3af','No considerada':'#9ca3af','No realizada':'#EF9F27'};
-const MOTIVOS_NO=['HACE DETENCION NO PROGRAMADA','DETENCION NO COINCIDE CON PLAN DE VIAJE','HACE DETENCION NO PROGRAMADA / DETENCION NO COINCIDE CON PLAN DE VIAJE'];
+const MOTIVOS_NO=['HACE DETENCION NO PROGRAMADA','DETENCION NO COINCIDE CON PLAN DE VIAJE','HACE DETENCION NO PROGRAMADA / DETENCION NO COINCIDE CON PLAN DE VIAJE','PLAN SIN CERRAR','PLAN SIN CERRAR / HACE DETENCION NO PROGRAMADA','PLAN SIN CERRAR / DETENCION NO COINCIDE CON PLAN DE VIAJE','PLAN SIN CERRAR / HACE DETENCION NO PROGRAMADA / DETENCION NO COINCIDE CON PLAN DE VIAJE'];
 const MOTIVOS_OBS=['OK C/OBS: Cambio operativo de carga (Logística)','OK C/OBS: Fuerza mayor / seguridad vial','OK C/OBS: Falla mecánica / control técnico','OK C/OBS: Descanso por fatiga','OK C/OBS: Sanitaria (≤ 20 min)','OK C/OBS: Comida / descanso fuera de parada planificada','OK C/OBS: Uso de hora 11 / jornada (autorizado)'];
 async function abrirTarjeta(id){
   goTo('vCard'); $('tjBody').innerHTML='<div class="vacio">Cargando tarjeta del plan #'+esc(id)+'…</div>';
