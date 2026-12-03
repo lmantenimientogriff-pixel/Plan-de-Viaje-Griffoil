@@ -173,6 +173,27 @@ textarea{width:100%;font-size:14px;padding:8px;border:1px solid var(--BO);border
 .btn.g{background:var(--G)}.btn.r{background:var(--R)}
 .dl{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;font-size:13px}
 .dl b{color:var(--GT);font-weight:600}
+/* ---- acceso ---- */
+#login,#clave{position:fixed;inset:0;background:var(--N);z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
+.acc-box{background:#fff;border-radius:8px;padding:26px 24px;width:100%;max-width:380px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.acc-box .badge-emp{display:inline-block;margin-bottom:12px}
+.acc-box h2{font-size:18px;margin:0 0 4px;text-transform:none;letter-spacing:0}
+.acc-box .sub{color:var(--GT);font-size:13px;margin-bottom:16px}
+.acc-box input{width:100%;font-size:16px;padding:11px;border:1px solid var(--BO);border-radius:4px;margin-bottom:12px;font-family:inherit}
+.acc-box .btn{width:100%;padding:13px}
+.acc-err{color:var(--R);font-size:13px;min-height:18px;margin-bottom:8px}
+.usr-chip{background:rgba(255,255,255,.10);color:#fff;border:none;padding:8px 12px;border-radius:3px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;position:relative}
+.usr-menu{position:absolute;right:0;top:40px;background:#fff;border:1px solid var(--BO);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.18);display:none;min-width:200px;z-index:40;text-align:left}
+.usr-menu div{padding:10px 14px;font-size:13px;color:var(--N);cursor:pointer}
+.usr-menu div:hover{background:var(--BG)}
+.usr-menu .who{cursor:default;color:var(--GT);font-size:12px;border-bottom:1px solid var(--BO)}
+.usr-menu .who:hover{background:#fff}
+.usr-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+.usr-form input,.usr-form select{width:100%;font-size:14px;padding:9px;border:1px solid var(--BO);border-radius:4px;font-family:inherit}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;text-transform:none;letter-spacing:0;color:var(--N)}
+.prov{background:#fdf3e3;border:1px solid var(--A);border-radius:6px;padding:14px;margin-top:12px;font-size:14px;line-height:1.6}
+.prov code{font-size:20px;font-weight:700;background:#fff;padding:4px 10px;border-radius:4px;border:1px solid var(--BO);letter-spacing:1px}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;color:#fff;margin-right:4px}
 </style>
 </head>
 <body>
@@ -183,7 +204,11 @@ textarea{width:100%;font-size:14px;padding:8px;border:1px solid var(--BO);border
     <button class="tab active" data-v="vDash" onclick="goTo('vDash')">Dashboard</button>
     <button class="tab" data-v="vGes" onclick="goTo('vGes')">Gestión</button>
     <button class="tab" data-v="vBit" onclick="goTo('vBit')">Bitácora</button>
+    <button class="tab" data-v="vUsr" id="tabUsr" style="display:none" onclick="goTo('vUsr')">Usuarios</button>
   </div>
+  <button class="usr-chip" id="usrChip" style="display:none" onclick="menuUsr(event)"><span id="usrNom"></span> ▾
+    <div class="usr-menu" id="usrMenu"><div class="who" id="usrWho"></div><div onclick="mostrarCambio(false)">Cambiar contraseña</div><div onclick="salir()">Salir</div></div>
+  </button>
 </header>
 
 <main>
@@ -309,7 +334,48 @@ textarea{width:100%;font-size:14px;padding:8px;border:1px solid var(--BO);border
     </div>
   </div>
 </section>
+<!-- ================= USUARIOS (solo Administrador) ================= -->
+<section class="view" id="vUsr">
+  <div class="card">
+    <h2>Alta de usuario <small>se genera una contraseña provisoria que el usuario cambia al primer ingreso</small></h2>
+    <div class="usr-form">
+      <div><label>Usuario</label><input id="nUsr" autocomplete="off" placeholder="ej. jperez"></div>
+      <div><label>Nombre y apellido</label><input id="nNom" autocomplete="off"></div>
+      <div><label>Rol</label><select id="nRol" onchange="$('nVal').checked=this.value==='Seguridad'"><option>Seguridad</option><option>Consulta</option></select></div>
+      <div><label class="chk"><input type="checkbox" id="nVal" checked style="width:auto"> Puede validar controles</label></div>
+      <div><button class="btn" onclick="crearUsr()">+ Dar de alta</button></div>
+    </div>
+    <div id="provBox"></div>
+  </div>
+  <div class="card">
+    <h2>Usuarios <small>Seguridad: valida controles · Consulta: solo mira el tablero · Administrador: además gestiona usuarios</small></h2>
+    <div id="tblUsr"><div class="vacio">Cargando…</div></div>
+    <div class="nota">Las contraseñas se guardan cifradas con Argon2id: nadie (tampoco el administrador) puede verlas. Si un usuario la olvida, generale una provisoria nueva. Después de 5 intentos fallidos el usuario queda bloqueado 15 minutos.</div>
+  </div>
+</section>
 </main>
+
+<!-- ================= INGRESO ================= -->
+<div id="login"><form class="acc-box" onsubmit="event.preventDefault();ingresar()">
+  <span class="badge-emp">GRIFFOIL</span>
+  <h2>Plan de Viaje</h2><div class="sub">Ingresá con tu usuario y contraseña</div>
+  <label>Usuario</label><input id="lUsr" autocomplete="username" autocapitalize="none" spellcheck="false">
+  <label>Contraseña</label><input id="lClave" type="password" autocomplete="current-password">
+  <div class="acc-err" id="lErr"></div>
+  <button class="btn r" type="submit" id="lBtn">Ingresar</button>
+</form></div>
+<div id="clave"><form class="acc-box" onsubmit="event.preventDefault();guardarClave()">
+  <span class="badge-emp">GRIFFOIL</span>
+  <h2>Cambiar contraseña</h2><div class="sub" id="cSub"></div>
+  <input type="text" id="cUsr" autocomplete="username" style="display:none">
+  <label>Contraseña actual</label><input id="cAct" type="password" autocomplete="current-password">
+  <label>Contraseña nueva</label><input id="cNue" type="password" autocomplete="new-password">
+  <label>Repetir contraseña nueva</label><input id="cRep" type="password" autocomplete="new-password">
+  <div class="nota" style="margin:-4px 0 10px">Mínimo 8 caracteres, con letras y números, y que no contenga tu usuario.</div>
+  <div class="acc-err" id="cErr"></div>
+  <button class="btn r" type="submit">Guardar contraseña</button>
+  <button class="btn sec" type="button" id="cCancel" style="margin-top:8px" onclick="$('clave').style.display='none'">Cancelar</button>
+</form></div>
 
 <div class="loader" id="loader">Cargando datos…</div>
 <div id="toast"></div>
@@ -356,8 +422,9 @@ const dm = s => s ? s.slice(8,10)+'/'+s.slice(5,7) : '';
 function goTo(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.v===v));
-  $('barFiltros').style.display = (v==='vBit'||v==='vCard') ? 'none' : 'block';
-  $('titulo').textContent = {vDash:'Plan de Viaje — Dashboard',vGes:'Plan de Viaje — Gestión',vBit:'Bitácora',vCard:'Plan de Viaje — Tarjeta del viaje'}[v];
+  $('barFiltros').style.display = (v==='vBit'||v==='vCard'||v==='vUsr') ? 'none' : 'block';
+  $('titulo').textContent = {vDash:'Plan de Viaje — Dashboard',vGes:'Plan de Viaje — Gestión',vBit:'Bitácora',vCard:'Plan de Viaje — Tarjeta del viaje',vUsr:'Plan de Viaje — Usuarios'}[v];
+  if(v==='vUsr') listarUsr();
   if(v==='vCard') document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.v==='vGes'));
   window.scrollTo(0,0);
 }
@@ -469,11 +536,12 @@ async function cargar(desde,hasta){
   }
   $('loader').style.display='flex';
   try{
-    const r = await fetch(API_URL.trim()+'?'+new URLSearchParams({action:'pdv',desde,hasta}));
+    const r = await fetch(API_URL.trim()+'?'+new URLSearchParams({action:'pdv',desde,hasta,token:SES.token}));
     const txt = await r.text();
     let j; try{ j = JSON.parse(txt) }catch(_){
       throw new Error(`El Apps Script no devolvió datos (HTTP ${r.status}). Revisá que esté implementado como "Aplicación web", con acceso "Cualquier usuario", y que se haya creado una versión nueva. Respuesta: ${txt.slice(0,120)}`);
     }
+    if(sesionCaida(j)) return;
     if(!j.ok) throw new Error(j.error||'Error del servidor');
     $('errBox').style.display='none';
     DATA = j.rows; META = j; RANGO = {d:j.desde,h:j.hasta};
@@ -756,7 +824,7 @@ function exportarCSV(){
 
 
 // ===================== TARJETA DEL VIAJE =====================
-let TJ=null, USUARIOS=null, MAPA=null;
+let TJ=null, MAPA=null;
 const hmm=m=>{ if(m===''||m==null||isNaN(+m)) return ''; m=+m; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
 const RES_COLOR={'Cumple':'#1D9E75','Cumple c/obs':'#378ADD','No cumple':'#C00000','Ignorada (< 5 min)':'#9ca3af','No considerada':'#9ca3af','No realizada':'#EF9F27'};
 const MOTIVOS_NO=['HACE DETENCION NO PROGRAMADA','DETENCION NO COINCIDE CON PLAN DE VIAJE','HACE DETENCION NO PROGRAMADA / DETENCION NO COINCIDE CON PLAN DE VIAJE'];
@@ -764,12 +832,9 @@ const MOTIVOS_OBS=['OK C/OBS: Cambio operativo de carga (Logística)','OK C/OBS:
 async function abrirTarjeta(id){
   goTo('vCard'); $('tjBody').innerHTML='<div class="vacio">Cargando tarjeta del plan #'+esc(id)+'…</div>';
   try{
-    const [t,u]=await Promise.all([
-      fetch(API_URL+'?'+new URLSearchParams({action:'tarjeta',id})).then(r=>r.json()),
-      USUARIOS?Promise.resolve({ok:true,items:USUARIOS}):fetch(API_URL+'?action=usuarios').then(r=>r.json())
-    ]);
-    if(!t.ok) throw new Error(t.error); USUARIOS=u.items||[]; TJ=t; revIniciar(id); renderTarjeta();
-  }catch(e){$('tjBody').innerHTML=`<div class="card" style="color:#C00000">No se pudo abrir la tarjeta: ${esc(e.message)}</div>`}
+    const t=await apiGet({action:'tarjeta',id});
+    TJ=t; revIniciar(id); renderTarjeta();
+  }catch(e){ if(e instanceof Silencio) return; $('tjBody').innerHTML=`<div class="card" style="color:#C00000">No se pudo abrir la tarjeta: ${esc(e.message)}</div>`}
 }
 // Ordena las etapas en orden cronológico: las reales por su hora de llegada y las paradas del plan
 // no realizadas por su hora de llegada planificada (en el día del viaje), para leer el viaje en secuencia.
@@ -838,9 +903,9 @@ function renderValidacion(c,pend){
     if(c.estado==='OK AUTOMÁTICO') return `<div class="card"><h2>Validación</h2><div class="nota">Control satelital sin desvíos: queda como <b>OK automático</b>, no requiere validación de Seguridad.</div></div>`;
     return `<div class="card"><h2>Validación de Seguridad</h2><div class="dl">${['Estado',estControl(c.estado)].length?'':''}<b>Estado</b><span>${estControl(c.estado)}</span><b>Validado por</b><span>${esc(c.validadoPor)}</span><b>Fecha</b><span>${esc(c.fechaVal)}</span><b>Control final</b><span>${estCtrl(c.controlFinal)}</span><b>Motivo final</b><span>${esc(c.motivoFinal)||'—'}</span><b>Observación</b><span>${esc(c.obsSeg)||'—'}</span></div></div>`;
   }
-  const opts=USUARIOS.map(u=>`<option>${esc(u.nombre)}</option>`).join('');
+  if(!SES.user||!SES.user.valida) return `<div class="card"><h2>Validación de Seguridad</h2><div class="nota" style="font-size:13px">Este control está <b>pendiente de validación</b>. Tu usuario no tiene permiso para validar: lo valida un usuario de Seguridad.</div></div>`;
   return `<div class="card val-box"><h2>Validación de Seguridad <small>el resultado propuesto queda pendiente hasta que Seguridad lo valide</small></h2>
-    <div class="row2"><div><label>Usuario</label><select id="vUsr"><option value="">Seleccionar…</option>${opts}</select></div><div><label>PIN</label><input id="vPin" type="password" name="pin_validacion" inputmode="numeric" autocomplete="new-password" data-lpignore="true"></div></div>
+    <div class="nota" style="font-size:13px;margin:0 0 10px">Validás como <b>${esc(SES.user.nombre)}</b> (${esc(SES.user.rol)}). Queda registrado con tu usuario, la fecha y la hora.</div>
     <div id="vMod" style="display:none">
       <div class="row2"><div><label>Control final</label><select id="vCtrl" onchange="motivosMod()"><option>NO</option><option>OK C/OBS</option><option>OK</option></select></div>
       <div><label>Motivo</label><select id="vMot"></select></div></div>
@@ -862,20 +927,17 @@ function motivosMod(){
   const prop=TJ.control.motivo; if(l.includes(prop)) $('vMot').value=prop;
 }
 async function enviarValidacion(accion){
-  const usuario=$('vUsr').value, pin=$('vPin').value.trim(), obs=$('vObs').value.trim();
-  if(!usuario) return mostrarToast('Seleccioná el usuario','err');
-  if(!pin) return mostrarToast('Ingresá el PIN','err');
-  const params={action:'validar',id:TJ.plan[I.ID],usuario,pin,accion,obs,seg:revSegundos()};
+  const obs=$('vObs').value.trim();
+  const params={action:'validar',id:TJ.plan[I.ID],accion,obs,seg:revSegundos()};
   if(!obs) return mostrarToast('La observación de validación es obligatoria','err');
   if(accion==='MODIFICAR'){ params.control=$('vCtrl').value; params.motivo=$('vMot').value==='(sin motivo)'?'':$('vMot').value; }
   $('loader').style.display='flex';
   try{
-    const j=await fetch(API_URL+'?'+new URLSearchParams(params)).then(r=>r.json());
-    if(!j.ok) throw new Error(j.error);
+    const j=await apiGet(params);
     TJ=j; renderTarjeta(); mostrarToast(accion==='VALIDAR'?'Control validado':'Control modificado y validado','ok');
     const r=DATA.find(x=>x[I.ID]===j.plan[I.ID]); if(r){ r[I.CTRL]=j.plan[I.CTRL]; r[I.COM]=j.plan[I.COM]; r[I.EST]=j.plan[I.EST]; r[I.TREV]=params.seg; r[I.OBSVAL]=obs; render(); }
     REV.id=null; REV.desde=null;
-  }catch(e){mostrarToast(e.message,'err')}
+  }catch(e){ if(!(e instanceof Silencio)) mostrarToast(e.message,'err'); }
   finally{$('loader').style.display='none'}
 }
 function dibujarMapa(rec,et){
@@ -893,9 +955,131 @@ function dibujarMapa(rec,et){
   MAPA.fitBounds(L.featureGroup(grupo).getBounds().pad(0.08));
 }
 
+// ===================== ACCESO (usuario y contraseña) =====================
+const SES={token:'',user:null};
+try{ SES.token=localStorage.getItem('pdv_token')||''; }catch(_){}
+function guardarToken(t){ SES.token=t||''; try{ t?localStorage.setItem('pdv_token',t):localStorage.removeItem('pdv_token'); }catch(_){} }
+// Devuelve true si la respuesta indica sesión vencida o clave provisoria (y muestra la pantalla que corresponde)
+function sesionCaida(j){
+  if(j&&j.auth){ guardarToken(''); mostrarLogin(j.error); return true; }
+  if(j&&j.cambiar){ mostrarCambio(true); return true; }
+  return false;
+}
+class Silencio extends Error{}
+async function apiGet(params){
+  const j=await fetch(API_URL.trim()+'?'+new URLSearchParams({...params,token:SES.token})).then(r=>r.json());
+  if(sesionCaida(j)) throw new Silencio('');
+  if(!j.ok) throw new Error(j.error||'Error del servidor');
+  return j;
+}
+// POST con cuerpo text/plain: la contraseña no viaja en la URL y no dispara el bloqueo CORS
+async function apiPost(obj){
+  const j=await fetch(API_URL.trim(),{method:'POST',body:JSON.stringify({...obj,token:SES.token})}).then(r=>r.json());
+  if(j&&j.auth&&obj.action!=='login'){ guardarToken(''); mostrarLogin(j.error); throw new Silencio(''); }
+  if(!j.ok) throw new Error(j.error||'Error del servidor');
+  return j;
+}
+function mostrarLogin(msg){
+  $('clave').style.display='none'; $('login').style.display='flex'; $('usrChip').style.display='none';
+  $('lErr').textContent=msg||''; $('lClave').value=''; setTimeout(()=>($('lUsr').value?$('lClave'):$('lUsr')).focus(),50);
+}
+async function ingresar(){
+  const usuario=$('lUsr').value.trim(), clave=$('lClave').value;
+  if(!usuario||!clave){ $('lErr').textContent='Completá usuario y contraseña'; return; }
+  $('lBtn').disabled=true; $('lBtn').textContent='Verificando…'; $('lErr').textContent='';
+  try{ const j=await apiPost({action:'login',usuario,clave}); guardarToken(j.token); entrar(j.user); }
+  catch(e){ $('lErr').textContent=e.message; $('lClave').value=''; $('lClave').focus(); }
+  finally{ $('lBtn').disabled=false; $('lBtn').textContent='Ingresar'; }
+}
+let ARRANCADO=false;
+function entrar(user){
+  SES.user=user; $('login').style.display='none';
+  $('usrNom').textContent=user.nombre.split(' ')[0]; $('usrWho').innerHTML=`<b>${esc(user.nombre)}</b><br>${esc(user.usuario)} · ${esc(user.rol)}`;
+  $('usrChip').style.display='inline-block'; $('tabUsr').style.display=user.rol==='Administrador'?'inline-block':'none';
+  if(user.cambiar){ mostrarCambio(true); return; }
+  if(!ARRANCADO){ ARRANCADO=true; aplicarPreset(); } else recargar();
+}
+function mostrarCambio(obligatorio){
+  $('usrMenu').style.display='none';
+  ['cAct','cNue','cRep'].forEach(k=>$(k).value=''); $('cErr').textContent=''; $('cUsr').value=SES.user?SES.user.usuario:'';
+  $('cSub').textContent=obligatorio?'Estás usando una contraseña provisoria: elegí una propia para continuar.':'Elegí una contraseña nueva.';
+  $('cCancel').style.display=obligatorio?'none':'block'; $('clave').style.display='flex'; setTimeout(()=>$('cAct').focus(),50);
+}
+async function guardarClave(){
+  const actual=$('cAct').value, nueva=$('cNue').value;
+  if(!actual||!nueva) return $('cErr').textContent='Completá todos los campos';
+  if(nueva!==$('cRep').value) return $('cErr').textContent='Las contraseñas nuevas no coinciden';
+  try{ const j=await apiPost({action:'cambiarClave',actual,nueva}); guardarToken(j.token); $('clave').style.display='none'; mostrarToast('Contraseña actualizada','ok'); entrar(j.user); }
+  catch(e){ if(!(e instanceof Silencio)) $('cErr').textContent=e.message; }
+}
+function menuUsr(ev){ ev.stopPropagation(); const m=$('usrMenu'); m.style.display=m.style.display==='block'?'none':'block'; }
+document.addEventListener('click',()=>{ const m=$('usrMenu'); if(m) m.style.display='none'; });
+async function salir(){
+  try{ await fetch(API_URL.trim()+'?'+new URLSearchParams({action:'salir',token:SES.token})); }catch(_){}
+  guardarToken(''); SES.user=null; DATA=[]; goTo('vDash'); mostrarLogin('Sesión cerrada');
+}
+
+// ---- Gestión de usuarios (solo Administrador) ----
+let USRS=[];
+async function listarUsr(){
+  try{ const j=await apiGet({action:'usrListar'}); USRS=j.items; renderUsr(); }
+  catch(e){ if(!(e instanceof Silencio)) $('tblUsr').innerHTML=`<div class="vacio" style="color:#C00000">${esc(e.message)}</div>`; }
+}
+function renderUsr(){
+  if(!USRS.length){ $('tblUsr').innerHTML='<div class="vacio">Sin usuarios</div>'; return; }
+  const yo=SES.user.usuario.toLowerCase();
+  const estado=u=>(!u.activo?'<span class="tag" style="background:#9ca3af">Inactivo</span>':'<span class="tag" style="background:#1D9E75">Activo</span>')+
+    (u.bloqueado?'<span class="tag" style="background:#C00000">Bloqueado</span>':'')+(!u.tieneClave?'<span class="tag" style="background:#EF9F27">Sin contraseña</span>':u.cambiar?'<span class="tag" style="background:#378ADD">Clave provisoria</span>':'');
+  const roles=r=>['Administrador','Seguridad','Consulta'].map(x=>`<option ${x===r?'selected':''}>${x}</option>`).join('');
+  $('tblUsr').innerHTML=`<div class="tbl-scroll" style="display:block"><table class="tabla"><thead><tr><th>Usuario</th><th>Nombre y apellido</th><th>Rol</th><th>Puede validar</th><th>Activo</th><th>Estado</th><th>Último ingreso</th><th>Alta</th><th></th></tr></thead><tbody>
+  ${USRS.map((u,i)=>`<tr><td><b>${esc(u.usuario)}</b></td>
+    <td><input id="eNom${i}" value="${esc(u.nombre)}" style="width:100%;min-width:150px;padding:6px;border:1px solid var(--BO);border-radius:4px;font-family:inherit"></td>
+    <td><select id="eRol${i}" ${u.usuario.toLowerCase()===yo?'disabled':''} style="padding:6px">${u.rol==='Administrador'||u.usuario.toLowerCase()===yo?roles(u.rol):roles(u.rol).replace('<option >Administrador</option>','')}</select></td>
+    <td style="text-align:center"><input type="checkbox" id="eVal${i}" ${u.valida?'checked':''}></td>
+    <td style="text-align:center"><input type="checkbox" id="eAct${i}" ${u.activo?'checked':''} ${u.usuario.toLowerCase()===yo?'disabled':''}></td>
+    <td>${estado(u)}</td><td>${esc(u.ultimo)||'—'}</td><td style="font-size:12px">${esc(u.fechaAlta)}<br><span style="color:#6b7280">${esc(u.altaPor)}</span></td>
+    <td style="white-space:nowrap"><button class="btn sec" style="padding:6px 10px;font-size:12px" onclick="editarUsr(${i})">Guardar</button>
+      <button class="btn sec" style="padding:6px 10px;font-size:12px" onclick="claveUsr(${i})">${u.tieneClave?'Nueva clave provisoria':'Generar clave'}</button></td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+function mostrarProv(usuario,clave,txt){
+  $('provBox').innerHTML=`<div class="prov">${txt} <b>${esc(usuario)}</b>. Contraseña provisoria: <code id="provCod">${esc(clave)}</code>
+    <button class="btn sec" style="padding:6px 10px;font-size:12px;margin-left:6px" onclick="navigator.clipboard&&navigator.clipboard.writeText($('provCod').textContent).then(()=>mostrarToast('Copiada','ok'))">Copiar</button>
+    <div class="nota">Pasásela al usuario por un medio privado. Se muestra <b>una sola vez</b>: al cerrar esta pantalla no se puede volver a ver. Al ingresar, el sistema le pide elegir una propia.</div></div>`;
+  $('vUsr').scrollIntoView({behavior:'smooth'});
+}
+async function crearUsr(){
+  const usuario=$('nUsr').value.trim().toLowerCase(), nombre=$('nNom').value.trim();
+  if(!usuario||!nombre) return mostrarToast('Completá usuario y nombre','err');
+  $('loader').style.display='flex';
+  try{ const j=await apiPost({action:'usrCrear',usuario,nombre,rol:$('nRol').value,valida:$('nVal').checked});
+    $('nUsr').value=''; $('nNom').value=''; mostrarProv(j.usuario,j.provisoria,'Usuario creado:'); listarUsr(); }
+  catch(e){ if(!(e instanceof Silencio)) mostrarToast(e.message,'err'); }
+  finally{ $('loader').style.display='none'; }
+}
+async function editarUsr(i){
+  const u=USRS[i];
+  $('loader').style.display='flex';
+  try{ const j=await apiPost({action:'usrEditar',usuario:u.usuario,nombre:$('eNom'+i).value.trim(),rol:$('eRol'+i).value,valida:$('eVal'+i).checked,activo:$('eAct'+i).checked,desbloquear:true});
+    USRS=j.items; renderUsr(); mostrarToast('Usuario '+u.usuario+' actualizado','ok'); }
+  catch(e){ if(!(e instanceof Silencio)) mostrarToast(e.message,'err'); }
+  finally{ $('loader').style.display='none'; }
+}
+async function claveUsr(i){
+  const u=USRS[i];
+  $('loader').style.display='flex';
+  try{ const j=await apiPost({action:'usrClave',usuario:u.usuario}); mostrarProv(j.usuario,j.provisoria,'Nueva contraseña para'); listarUsr(); }
+  catch(e){ if(!(e instanceof Silencio)) mostrarToast(e.message,'err'); }
+  finally{ $('loader').style.display='none'; }
+}
+
 // ===================== INIT =====================
 initMS();
-aplicarPreset();
+(async()=>{
+  if(!SES.token) return mostrarLogin('');
+  try{ const j=await apiGet({action:'yo'}); entrar(j.user); }
+  catch(e){ if(!(e instanceof Silencio)) mostrarLogin('No se pudo verificar la sesión: '+e.message); }
+})();
 </script>
 </body>
 </html>
